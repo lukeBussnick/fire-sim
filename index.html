@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#100c0a" />
+  <meta
+    name="description"
+    content="Strike a match, light a candle and stir the smoke in an interactive fire simulation. Play in your browser with touch, mouse or keyboard."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Fire · Interactive fire simulation" />
+  <meta
+    property="og:description"
+    content="Strike a match. Watch the last ember. What else catches?"
+  />
+  <meta property="og:image" content="assets/preview.jpg" />
+  <meta property="og:image:width" content="1360" />
+  <meta property="og:image:height" content="768" />
+  <meta
+    property="og:image:alt"
+    content="A candle and a burning match reflected in a dark walnut tabletop."
+  />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23170d09'/%3E%3Cpath fill='%23ff8723' d='M14 2C18 15 1 18 12 28Q16 31 21 27Q31 20 14 2'/%3E%3Cpath fill='%23fff1be' d='M16 14Q6 29 17 28Q24 27 16 14'/%3E%3C/svg%3E"
+  />
+  <link rel="preload" href="assets/walnut.webp" as="image" />
+  <link rel="preload" href="assets/north-woods.webp" as="image" />
+  <link rel="preload" href="assets/tealight.webp" as="image" />
+  <link rel="preload" href="assets/sunburst.webp" as="image" />
+  <title>Fire · Interactive fire simulation</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      /* A swipe can start over a label or SVG and finish on the table. */
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-user-drag: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      background: #0c1112;
+      color: #f5ead5;
+      font: 15px system-ui;
+      overflow: hidden;
+    }
+    body > canvas {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+      width: 100%;
+      height: 100%;
+    }
+    header,
+    footer {
+      position: fixed;
+      left: 5%;
+      right: 5%;
+      display: flex;
+      align-items: center;
+      pointer-events: none;
+    }
+    header {
+      top: 5%;
+      gap: 12px;
+      right: max(5%, calc(100% - var(--jet-x, 100%) - 124px));
+    }
+    header,
+    footer {
+      transition: opacity 160ms ease;
+    }
+    body.quiet header,
+    body.quiet footer {
+      opacity: 0;
+      transition-duration: 1.6s;
+    }
+    body.quiet header button {
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      header,
+      footer,
+      body.quiet header,
+      body.quiet footer {
+        transition: none;
+      }
+    }
+    #wordmark, .mark-space {
+      width: clamp(82px, 19vw, 114px);
+      flex: none;
+      overflow: visible;
+      margin-block: -10px;
+    }
+    button svg,
+    footer svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    button {
+      touch-action: manipulation;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 40px;
+      color: inherit;
+      font: 600 14px system-ui;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      cursor: pointer;
+      padding: 0 18px;
+      height: 44px;
+      pointer-events: auto;
+    }
+    #controls {
+      position: fixed;
+      pointer-events: none;
+    }
+    header button {
+      position: relative;
+      --heat: 0;
+      text-shadow:
+        0 1px 2px #130500,
+        0 0 3px #230800,
+        0 0 4px rgb(255 198 70 / var(--heat)),
+        0 0 10px rgb(255 84 8 / var(--heat));
+    }
+    header button svg {
+      stroke-width: 1.9;
+      filter: drop-shadow(0 1px 1px #150300)
+        drop-shadow(0 0 2px rgb(255 193 71 / var(--heat)))
+        drop-shadow(0 0 5px rgb(255 65 7 / var(--heat)));
+    }
+    header button:hover {
+      background: #ffde970f;
+      border-color: #ffe7bd78;
+    }
+    header button:active {
+      box-shadow: inset 0 2px 6px #190801bc;
+    }
+    #reset:disabled {
+      opacity: 0.58;
+      cursor: default;
+    }
+    #light {
+      margin-left: auto;
+    }
+    header button.broken {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #repair {
+      position: absolute;
+      right: 270px;
+      top: 0;
+      width: 246px;
+      height: 44px;
+      padding: 5px 14px;
+      color: #ffe5bc;
+      font-size: 12px;
+      line-height: 17px;
+      text-align: center;
+      text-shadow:
+        0 1px 2px #180802,
+        0 0 4px #180802;
+      pointer-events: none;
+    }
+    #repair.broken {
+      visibility: hidden;
+    }
+    #repair:not(.metal) .steel,
+    #repair.metal .timber {
+      display: none;
+    }
+    #repair strong {
+      display: block;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    #repair.metal {
+      color: #fff6dc;
+      text-shadow:
+        0 1px 1px #100a06,
+        0 0 3px #100a06,
+        0 -1px 1px #14100f;
+    }
+    @media (max-width: 839px) {
+      #repair {
+        left: 0;
+        right: auto;
+        top: calc(100% + 12px);
+        width: clamp(158px, 42vw, 184px);
+        padding-inline: 9px;
+      }
+      #repair strong {
+        font-size: 12px;
+      }
+      #repair .extra {
+        display: none;
+      }
+    }
+    @media (min-width: 480px) and (max-width: 839px) {
+      #repair {
+        left: min(calc(19vw + 6px), 124px);
+        top: 0;
+        width: clamp(132px, 24vw, 184px);
+        font-size: 11px;
+      }
+      #repair strong {
+        font-size: 10px;
+      }
+    }
+    #restart {
+      position: fixed;
+      bottom: max(10px, calc(7% - 9px));
+      left: 5%;
+      padding: 0 14px;
+      height: 40px;
+      background: linear-gradient(#3e3026df, #161412ed);
+      border: 1px solid #ceb08373;
+      box-shadow:
+        inset 0 1px #ffedb420,
+        0 3px 8px #0006;
+      font-size: 13px;
+      color: #efdbbc;
+    }
+    #restart:hover {
+      border-color: #ffd798;
+    }
+    #restart:active {
+      transform: translateY(1px);
+    }
+    #restart svg {
+      width: 17px;
+      height: 17px;
+    }
+    @media (max-width: 900px) {
+      #restart {
+        left: 3%;
+        width: 42px;
+        padding: 0;
+      }
+      #restart span {
+        display: none;
+      }
+    }
+    @media (max-width: 790px) {
+      footer {
+        left: calc(3% + 52px);
+      }
+    }
+    #strike,
+    #torch,
+    #wick {
+      position: fixed;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      pointer-events: none;
+    }
+    #torch:focus-visible,
+    #wick:focus-visible {
+      outline: 2px solid #ffb66a;
+      outline-offset: 5px;
+    }
+    #strike {
+      border-radius: 5px;
+    }
+    button:focus-visible {
+      outline: 2px solid #ffb66a;
+      outline-offset: 3px;
+    }
+    #light,
+    #sound {
+      width: 44px;
+      padding: 0;
+    }
+    [aria-pressed="true"] .off,
+    [aria-pressed="false"] .on {
+      display: none;
+    }
+    footer {
+      bottom: 7%;
+      justify-content: center;
+      text-align: center;
+      text-wrap: balance;
+      gap: 11px;
+      text-shadow:
+        0 1px 5px #130600,
+        0 1px 18px #130600;
+      letter-spacing: 0.2px;
+    }
+    footer svg {
+      color: #ff955f;
+      flex: none;
+      width: 26px;
+      height: 26px;
+    }
+    @media (max-width: 615px) {
+      #reset {
+        white-space: nowrap;
+      }
+      #reset svg {
+        display: none;
+      }
+    }
+    @media (max-width: 380px) {
+      #reset {
+        font-size: 13px;
+      }
+    }
+    @media (max-width: 520px) {
+      footer {
+        font-size: 14px;
+      }
+      header {
+        gap: 7px;
+      }
+      button {
+        padding: 0 12px;
+      }
+    }
+    @media (max-width: 360px) {
+      header {
+        left: 3%;
+        right: 3%;
+        gap: 4px;
+      }
+      #reset {
+        padding: 0 12px;
+      }
+    }
+    @media (max-width: 900px), (pointer: coarse) {
+      #restart {
+        min-width: 44px;
+        height: 44px;
+      }
+    }
+    @media (max-width: 340px) {
+      #wordmark, .mark-space {
+        width: 70px;
+      }
+    }
+    @media (max-height: 590px) {
+      #restart {
+        bottom: 6px;
+      }
+      footer {
+        bottom: 14px;
+        font-size: 12px;
+        gap: 6px;
+      }
+    }
+    #startup {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      padding: 8vw;
+      text-align: center;
+      line-height: 1.6;
+      background: radial-gradient(ellipse at center, #2e1b11, #100c0a 70%);
+    }
+    #startup span {
+      max-width: 34ch;
+    }
+    #startup a {
+      color: #ffc381;
+      padding: 12px;
+    }
+    body:has(#startup) :is(button, canvas, footer) {
+      visibility: hidden;
+    }
+    #opening[open] {
+      inset: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      overflow: hidden;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: clamp(20px, 6vh, 46px);
+      background: #130904;
+      color: #ffe9bb;
+      touch-action: none;
+    }
+    #opening::backdrop {
+      background: transparent;
+    }
+    #opening img, #opening::before {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+    #opening img {
+      opacity: .56;
+    }
+    #opening::before {
+      content: "";
+      z-index: 1;
+      background: radial-gradient(ellipse 68vmin 77vmin at 46% 42%,
+        #ff861326, #3d120644 38%, #0b0402bf 75%, #050302f5);
+    }
+    #opening #wordmark {
+      z-index: 2;
+      width: min(64vw, 54vh, 320px);
+      margin: 0;
+      filter: drop-shadow(0 8px 9px #120501);
+    }
+    #begin {
+      position: relative;
+      z-index: 2;
+      height: 54px;
+      min-width: 164px;
+      border: 1px solid #d19755;
+      background: linear-gradient(#51270dec, #1b0c05fa);
+      box-shadow: inset 0 1px #ffdd9766, inset 0 -2px #0d0401,
+        0 5px 12px #0b0402cc, 0 0 32px #ff730d38;
+      font: small-caps 24px Georgia, serif;
+      letter-spacing: .12em;
+      text-indent: .12em;
+      text-shadow: 0 1px 2px #1d0500, 0 0 10px #ff8d2799;
+    }
+    #begin::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border-radius: inherit;
+      border: 1px solid #e0a55752;
+    }
+    #begin::after {
+      content: "";
+      position: absolute;
+      top: -2px;
+      width: 55%;
+      height: 3px;
+      background: radial-gradient(ellipse, #fffac7 3%, #ffa730 30%, transparent 72%);
+      filter: drop-shadow(0 0 4px #ff7500);
+    }
+    #begin:active {
+      transform: translateY(2px);
+      background: #542209;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #begin::after {
+        animation: glimmer 3.6s ease-in-out infinite alternate;
+      }
+      @keyframes glimmer {
+        from { transform: translateX(-24%) scaleX(.64); opacity: .55; }
+        60% { opacity: 1; }
+        to { transform: translateX(24%); opacity: .8; }
+      }
+    }
+  </style>
+  <div id="startup" role="status">
+    <span>Preparing the table…</span>
+    <noscript>Enable JavaScript to play Fire.</noscript>
+    <a href="" hidden>Try again</a>
+  </div>
+  <canvas
+    aria-label="Fire simulation. Drag the red tip along the strip or use the Strike match button."
+  ></canvas>
+  <header>
+    <!-- Fire wordmark artwork has separate permissions in assets/README.md. -->
+    <svg id="wordmark" viewBox="0 0 110 60" role="img" aria-label="Fire">
+      <defs>
+        <linearGradient id="maple" x2=".1" y2="1">
+          <stop stop-color="#fff1ca" />
+          <stop offset=".36" stop-color="#efbd80" />
+          <stop offset=".72" stop-color="#dda362" />
+          <stop offset="1" stop-color="#b87640" />
+        </linearGradient>
+        <pattern
+          id="grain"
+          patternUnits="userSpaceOnUse"
+          width="117"
+          height="13"
+          patternTransform="rotate(-8)"
+        >
+          <path
+            fill="none"
+            stroke="#7b3613"
+            stroke-width=".68"
+            opacity=".4"
+            d="M0 2Q26 4 38 2T89 2L117 2M0 5Q39 7 48 5T117 6M0 10Q37 12 54 9T117 10M35 12Q67 8 82 12"
+          />
+          <path
+            fill="none"
+            stroke="#fff1b3"
+            stroke-width=".8"
+            opacity=".45"
+            d="M0 3Q22 5 39 3T117 4M0 8Q18 10 49 7T105 9"
+          />
+        </pattern>
+        <path
+          id="letters"
+          fill-rule="evenodd"
+          d="
+          M2 15H34L35 25H33C31 18 29 18 21 18H15V33H20C26 33 27 32 28 27H30V42H28C27 37 26 36 20 36H15V48Q15 52 22 52V54H2V52Q7 52 7 48V21Q7 17 2 17Z
+          M34 52Q39 52 39 49L39.5 33L46 33L46.5 49Q46.5 52 51 52V54H34Z
+          M53 52Q57 52 57 49V36Q57 33 53 33V31.5L63 28.5H64L63.7 35C67 30 69 28.5 73 28.5C80 28.5 80 37.5 74 37.5C71 37.5 71 34.5 69 34.5Q66 34.5 64 38.5V49Q64 52 70 52V54H53Z
+          M103.5 42H86C86 52 97 54 102 47L103.8 48C98 60 78.5 57 78.5 42.4C78.5 24.5 104 23.3 103.5 42Z
+          M86 39.5H96.5C96.5 28 86.8 28 86 39.5Z"
+        />
+        <radialGradient id="amber">
+          <stop stop-color="#ffdc69" stop-opacity=".92" />
+          <stop offset=".34" stop-color="#ff7911" stop-opacity=".5" />
+          <stop offset="1" stop-color="#ff4700" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="tongue" x2="0" y2="1">
+          <stop stop-color="#ff4810" stop-opacity=".35" />
+          <stop offset=".32" stop-color="#ff9217" />
+          <stop offset=".69" stop-color="#ffdd70" />
+          <stop offset=".89" stop-color="#ff9c34" />
+          <stop offset="1" stop-color="#9871ff" stop-opacity=".7" />
+        </linearGradient>
+        <linearGradient id="char" x2="0" y2="1">
+          <stop stop-color="#ffb138" />
+          <stop offset=".17" stop-color="#ab3611" />
+          <stop offset=".4" stop-color="#441913" />
+          <stop offset="1" stop-color="#59230d" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <g style="filter: drop-shadow(0 2px 3px #160701)">
+        <use
+          href="#letters"
+          y="1.5"
+          fill="#743914"
+          stroke="#3c1909"
+          stroke-width="1"
+        />
+        <use
+          href="#letters"
+          fill="url(#maple)"
+          stroke="#ffdb97"
+          stroke-width=".55"
+        />
+        <use href="#letters" fill="url(#grain)" />
+      </g>
+      <path d="M39 43L39.4 33L40 31L43 30L45.8 31L46.4 43Z" fill="url(#char)" />
+      <ellipse
+        id="firelight"
+        cx="43"
+        cy="23"
+        rx="25"
+        ry="27"
+        fill="url(#amber)"
+      />
+      <path
+        id="flame"
+        fill="url(#tongue)"
+        d="M43 33 C29 29 44 15 40 4 C53 20 52 30 43 33"
+      />
+      <path
+        id="heart"
+        fill="#fffce1"
+        d="M40 30 Q37 27 44 15 Q50 29 46 30 Q43 27 40 30"
+      />
+    </svg>
+    <canvas id="controls" aria-hidden="true"></canvas>
+    <button
+      id="light"
+      aria-pressed="false"
+      aria-label="Dim room"
+      title="Dim room"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          class="off"
+          d="M20.8 14.2A9.2 9.2 0 0 1 9.8 3.1a9.1 9.1 0 1 0 11 11.1Z"
+        />
+        <g class="on">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"
+          />
+        </g>
+      </svg>
+    </button>
+    <button id="sound" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 9H7L13 4V20L7 15H3Z" />
+        <path class="off" d="M17 10L22 15M17 15L22 10" />
+        <path class="on" d="M17 8Q21 12 17 16M20 5Q27 12 20 19" />
+      </svg>
+    </button>
+    <button id="reset">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 4V20M4 12H20" /></svg
+      >New match
+    </button>
+    <div id="repair" role="status" hidden>
+      <strong class="timber">Well, those were wood…</strong>
+      <strong class="steel">Try that on metal.</strong>
+      Press <b>↺ Reset all</b><span class="extra"> for a fresh set.</span>
+    </div>
+  </header>
+  <button id="strike" aria-label="Strike match on the box"></button>
+  <button id="wick" aria-label="Light candle with the burning match"></button>
+  <button id="torch" aria-label="Light small torch"></button>
+  <button id="restart" aria-label="Reset all" title="Reset the whole table">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 10A8 8 0 1 1 5 17M4 4V10H10" />
+    </svg>
+    <span>Reset all</span>
+  </button>
+  <footer>
+    <svg viewBox="0 0 28 24" aria-hidden="true">
+      <path d="M2 12H26M8 6L2 12L8 18M20 6L26 12L20 18" /></svg
+    ><span role="status"></span>
+  </footer>
+  <dialog id="opening" aria-label="Fire">
+    <button id="begin" autofocus>Start</button>
+  </dialog>
+  <script>
+    function showLoadError() {
+      const panel = document.getElementById("startup");
+      if (!panel) return;
+      panel.querySelector("span").textContent =
+        location.protocol === "file:"
+          ? "Fire couldn’t load. Extract the whole folder and keep the scripts and assets next to index.html."
+          : "Fire couldn’t load the table. Check your connection and try again.";
+      panel.querySelector("a").hidden = false;
+    }
+    window.addEventListener("error", showLoadError, true);
+  </script>
+  <script src="wax.js"></script>
+  <script src="air.js"></script>
+  <script src="physics.js"></script>
+  <script src="smoke.js"></script>
+  <script src="audio.js"></script>
+  <script src="tabletop.js"></script>
+  <script src="room.js"></script>
+  <script src="emission.js"></script>
+  <script src="wood.js"></script>
+  <script src="scorch.js"></script>
+  <script src="strike.js"></script>
+  <script src="candle.js"></script>
+  <script src="controls.js"></script>
+  <script src="burner.js"></script>
+  <script src="matches.js"></script>
+  <script src="quality.js"></script>
+  <script src="scene.js"></script>
+</html>
