@@ -1,5 +1,7 @@
 # Fire
 
+**[Play Fire in your browser](https://lukebussnick.github.io/fire-sim/)**
+
 Drag the red match tip across the dark strip on the front of the box. Keep holding it to carry the flame. You can also tap the strip to strike the match. Move slowly above the flame to bend it, then try a quick flick.
 
 Fire is an interactive tabletop simulation built with JavaScript, Canvas 2D and Web Audio. Every burn evolves as you play.
